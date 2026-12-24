@@ -173,6 +173,8 @@ El juego está pensado para la red de la casa. Para subirlo a la web se necesita
 
 ## Créditos y licencias
 
+El código del juego tiene licencia **MIT** (ver [`LICENSE`](LICENSE)): cualquiera puede usarlo, cambiarlo y compartirlo, siempre que conserve el aviso de la licencia. Las letras y el generador de QR conservan sus propias licencias:
+
 - Letras **Rubik** (The Rubik Project Authors) y **Lilita One** (Juan Montoreano), con licencia SIL Open Font License 1.1. Ver `LICENCIA-Rubik-OFL.txt` y `LICENCIA-Lilita-OFL.txt`.
 - Generador de QR de **Kazuhiko Arase**, con licencia MIT (el aviso está dentro de `public/qrcode.js`). «QR Code» es marca registrada de DENSO WAVE.
 - Datos de población del Censo de Población y Vivienda 2020 del INEGI. Los puntos de las encuestas son inventados.
