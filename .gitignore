@@ -1,0 +1,8 @@
+# Se crean al jugar: la partida (con la clave del conductor y los nombres) y las fotos de la familia
+partida.json
+fotos/
+
+# Sistema
+.DS_Store
+Thumbs.db
+node_modules/

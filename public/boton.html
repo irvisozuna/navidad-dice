@@ -1,0 +1,99 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>Mi botón</title><link rel="stylesheet" href="/base.css">
+<style>
+body{overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+main{height:100%;max-width:520px;margin:auto;padding:24px 20px;display:flex;flex-direction:column;gap:16px}
+#join,#sala{justify-content:center;align-items:center;text-align:center}#join h1,#sala h1{font-size:38px;overflow-wrap:anywhere}
+input{width:100%;height:56px;border:0;border-radius:12px;padding:0 16px;font-size:20px;background:var(--cream);color:var(--ink);user-select:text;-webkit-user-select:text}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+#foto{display:grid;justify-items:center;gap:8px;cursor:pointer;font-weight:700}#foto .av,#sala .av{--s:148px}#pv{font-size:56px}
+#enter{background:var(--t0);min-height:72px;font-size:24px;width:100%;box-shadow:0 7px 0 #0004}
+#jerr{min-height:24px;margin:0;color:#ffd2dc}
+#sala p{font-size:19px;margin:0;max-width:420px}#sala small{opacity:.8;font-size:16px}
+#play{align-items:center;justify-content:space-between}
+#who{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px}
+#who>div{display:flex;align-items:center;gap:10px;min-width:0}#who .av{--s:44px}
+#who b{color:var(--c);font-size:18px;overflow-wrap:anywhere}#who button,#sala button{min-height:44px;background:var(--deep);color:var(--cream);font-weight:500}
+#b{width:min(78vw,52vh);aspect-ratio:1;border-radius:50%;background:var(--c);box-shadow:0 20px 0 color-mix(in srgb,var(--c),#000 45%),0 30px 0 14px var(--deep);font:400 clamp(30px,10vw,52px)/1 'Lilita One',Impact,sans-serif;touch-action:none;padding:20px;-webkit-tap-highlight-color:transparent}
+#b.down{transform:translateY(14px);box-shadow:0 6px 0 color-mix(in srgb,var(--c),#000 45%),0 16px 0 14px var(--deep)}
+#b.off{filter:saturate(.25) brightness(.6)}
+#b.go{animation:p .7s infinite alternate}@keyframes p{to{scale:1.05}}
+#msg{min-height:84px;margin-top:40px;text-align:center;font-size:19px}#msg .d{display:block;font-size:34px}
+body.win{background:#0b7a4b}body.lose{background:#4a0719}
+#sec{position:fixed;inset:0;z-index:9;background:var(--pine);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}#sec.bad{background:#4a0719}#sec h1{font-size:clamp(40px,12vw,68px);overflow-wrap:anywhere}#sec p{font-size:20px;margin:0;max-width:420px}#sec button{min-height:64px;font-size:22px;margin-top:28px;padding:0 28px}
+</style></head><body>
+<main id="join"><h1 id="jt">¡Entra a la sala!</h1>
+<label id="foto"><input id="file" class="vh" type="file" accept="image/*"><span id="pv" class="av">📷</span><span id="pvt">Toca para poner tu foto</span></label>
+<input id="name" placeholder="Tu nombre" maxlength="16" aria-label="Tu nombre" autocomplete="off">
+<button id="enter" class="d">Entrar a la sala</button><p id="jerr" aria-live="polite"></p></main>
+<main id="sala" hidden><span id="sav" class="av"></span><h1 id="sname"></h1><p id="smsg" aria-live="polite"></p><small id="scnt"></small><button id="edit2">Cambiar nombre o foto</button></main>
+<main id="play" hidden><div id="who"><div><span id="wav" class="av"></span><b></b></div><button id="change">Editar</button></div><button id="b">Espera</button><div id="msg" aria-live="polite"></div></main>
+<section id="sec" hidden><p id="secT"></p><h1 id="secW"></h1><p id="secS"></p><button id="secOk">Ya la vi, pásalo</button></section>
+<script>{
+const $=i=>document.getElementById(i),store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// randomUUID no existe en http de red local
+const id=store.get('id')||Math.random().toString(36).slice(2)+Date.now().toString(36);store.set('id',id);
+let me=null,es=null,s=null,offset=0,sent=false,ok=false,joined=store.get('joined')==='1',editing=false,pending=null,busy=false,lastTeam;
+const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b)});
+$('name').value=store.get('name')||'';
+const paint=(el,x,c='')=>{el.className='av '+c;el.innerHTML=x&&x.src?`<img src="${x.src}" alt="">`:esc(((x&&x.name)||'?').trim().charAt(0).toUpperCase()||'?')};
+const mine=()=>{const y=s?.you;return{name:y?.name||store.get('name')||'',src:y&&y.foto?'/foto/'+y.pub+'.jpg?v='+y.foto:null}};
+async function sync(){let best=1e9;for(let i=0;i<7;i++)try{const a=performance.now(),w=Date.now(),t=await(await fetch('/api/time')).json(),r=performance.now()-a;if(r<best){best=r;offset=t+r/2-(w+r)}}catch{}}
+function listen(){es?.close();es=new EventSource('/api/events?role=player&id='+id+(joined?'':'&guest=1'));
+ es.onmessage=e=>{ok=true;const n=JSON.parse(e.data);
+  if(joined&&!n.you){joined=false;store.set('joined','')}   // el conductor vació la sala o me sacó
+  if((n.open||n.trap)&&!(s&&(s.open||s.trap)&&s.fx.n===n.fx.n))sent=false;
+  const was=s?.buzz;s=n;me=n.you?n.you.team:null;if(n.buzz&&!was&&me!==null&&n.buzz.team===me)navigator.vibrate?.(200);draw()};
+ es.onerror=()=>{ok=false;draw();if(es.readyState===2)setTimeout(connect,1500)}}
+async function connect(){try{if(joined){const r=await post('/api/join',{id,name:store.get('name')||'Jugador'});if(!r.ok)throw 0}listen()}catch{setTimeout(connect,1500)}}
+// La foto se recorta cuadrada y se comprime aquí, para que viaje ligera por el WiFi
+$('file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const u=URL.createObjectURL(f),im=new Image();
+ im.onload=()=>{const S=320,c=document.createElement('canvas'),w=im.naturalWidth,h=im.naturalHeight,k=Math.min(w,h);c.width=c.height=S;c.getContext('2d').drawImage(im,(w-k)/2,(h-k)*.3,k,k,0,0,S,S);URL.revokeObjectURL(u);pending=c.toDataURL('image/jpeg',.82);$('jerr').textContent='';drawJoin()};
+ im.onerror=()=>{URL.revokeObjectURL(u);$('jerr').textContent='No pude abrir esa foto. Prueba con otra.'};im.src=u};
+$('enter').onclick=async()=>{const nm=$('name').value.trim();if(!nm){$('jerr').textContent='Escribe tu nombre.';$('name').focus();return}
+ if(busy)return;busy=true;$('enter').disabled=true;store.set('name',nm);$('name').blur();
+ try{const r=await post('/api/join',{id,name:nm});if(!r.ok)throw 0;
+  if(pending){const f=await post('/api/foto',{id,img:pending});if(!f.ok)throw 1;pending=null}
+  joined=true;editing=false;store.set('joined','1');listen()}
+ catch(e){$('jerr').textContent=e===1?'No se pudo subir la foto. Intenta otra vez.':'Sin conexión. Revisa que estés en el WiFi de la casa.'}
+ busy=false;$('enter').disabled=false;draw()};
+$('change').onclick=$('edit2').onclick=()=>{editing=true;$('name').value=s?.you?.name||store.get('name')||'';draw()};
+function drawJoin(){const y=s?.you,src=pending||(y&&y.foto?'/foto/'+y.pub+'.jpg?v='+y.foto:null);
+ $('jt').textContent=editing?'Tu perfil':'¡Entra a la sala!';$('enter').textContent=editing?'Guardar':'Entrar a la sala';
+ if(src)paint($('pv'),{src});else{$('pv').className='av';$('pv').textContent='📷'}
+ $('pvt').textContent=src?'Toca para cambiar tu foto':'Toca para poner tu foto (opcional)'}
+function draw(){
+ if(s?.phase!=='impostor')$('sec').hidden=true;
+ const R=s?.ruleta,spinning=s?.phase==='ruleta'&&R&&!R.done,scr=!joined||editing?'join':me===null||spinning?'sala':'play';
+ for(const k of['join','sala','play'])$(k).hidden=k!==scr;document.body.className='';
+ if(scr==='join')return drawJoin();
+ if(scr==='sala'){lastTeam=null;paint($('sav'),mine());$('sname').textContent=mine().name;
+  $('smsg').textContent=!ok?'Reconectando… revisa que sigas en el WiFi.':spinning?'¡Mira la tele! La ruleta está armando los equipos.':s?.armado?'Espera tantito, ya te asignan equipo.':'Ya estás en la sala. Cuando lleguen todos, el conductor arma los equipos con la ruleta.';
+  $('scnt').textContent=s?s.sala.length+(s.sala.length===1?' persona en la sala':' personas en la sala'):'';return}
+ if(lastTeam===null)navigator.vibrate?.([80,60,80]);lastTeam=me;
+ $('play').className='t'+me;paint($('wav'),mine(),'t'+me);$('who').querySelector('b').textContent=(mine().name||'Jugador')+' · '+s.names[me]+' · '+s.score[me];
+ let label='Espera',a='',m='El conductor abre los botones.',cls='off';const z=s.buzz,live=['faceoff','quiz','reflejos'].includes(s.phase);
+ if(!ok){a='Reconectando…';m='Revisa que sigas en el mismo WiFi.'}
+ else if(s.phase==='ruleta'){label='¡Listo!';cls='';a='¡Te tocó '+s.names[me]+'!';m='Busca a tu equipo. Ya casi empiezan los juegos.';document.body.className='win'}
+ else if(s.phase==='impostor'){const I=s.imp;if(s.showAns){a='¡Ya se reveló!';m='Miren la tele.'}else if(I.seen<I.n){label='Ver mi palabra';cls='go';a='Van '+I.seen+' de '+I.n;m='Tócalo, memoriza tu palabra y pasa el celular.'}else{a='Ya todos la vieron';m='Den pistas por turnos y descubran al impostor.'}}
+ else if(s.trap){label='Aguanta';cls='';m='Haz lo que diga la tele. Presiona solo al oír «¡Botón!».'}
+ else if(s.early&&s.phase==='reflejos'){const y=s.early.team===me;a=y?'¡Te adelantaste!':'¡Punto para ustedes!';m=s.early.name+' presionó antes de tiempo.';document.body.className=y?'lose':'win'}
+ else if(s.open&&s.locked===me){label='Bloqueado';a='Fallaron';m='Ahora le toca al otro equipo.'}
+ else if(s.open){label=sent?'¡Listo!':'¡Presiona!';cls='go';m=s.phase==='reflejos'?'¡Ya, ya, ya!':'Si sabes la respuesta, dale.'}
+ else if(z&&live&&z.team===me){label='¡Primero!';cls='';a=s.phase==='reflejos'?'¡Punto, '+z.name+'!':'¡Contesta, '+z.name+'!';m=z.diff?'Ganaron por '+z.diff+' milisegundos.':'Ustedes presionaron primero.';document.body.className='win'}
+ else if(z&&live){label='Tarde';a='Te ganaron';m=z.diff?z.name+' ganó por '+z.diff+' milisegundos.':z.name+' presionó primero.';document.body.className='lose'}
+ else if(s.phase==='final'){a=s.score[me]>s.score[1-me]?'¡Ganaron!':s.score[me]===s.score[1-me]?'¡Empate!':'Será el otro año';m=''}
+ else if(['menu','reloj','mimica','congelados','cartas'].includes(s.phase)){label='Descansa';m='Este juego va en la tele, sin botón.'}
+ $('b').textContent=label;$('b').className=cls;const d=document.createElement('span');d.className='d';d.textContent=a;$('msg').replaceChildren(d,m)}
+const press=()=>{$('b').classList.add('down');if(s?.phase==='impostor'){peek();return}if(!(s?.open||s?.trap)||sent||s.locked===me)return;sent=true;post('/api/buzz',{id,t:Date.now()+offset}).catch(()=>{sent=false});navigator.vibrate?.(40);$('b').textContent='¡Listo!'};
+let peeking=false;
+// La palabra llega solo a este celular; se queda tapada hasta que alguien toque el botón
+async function peek(){if(peeking||!$('sec').hidden||!s.imp||s.showAns||s.imp.seen>=s.imp.n)return;peeking=true;try{const r=await(await post('/api/peek',{id})).json();if(r.word||r.bad){$('secT').textContent=r.bad?'🤫 Eres el':'Tu palabra es';$('secW').textContent=r.bad?'IMPOSTOR':r.word;$('secS').textContent=r.bad?'No sabes la palabra. Categoría: '+r.cat+'. Disimula y trata de adivinarla.':'Categoría: '+r.cat+'. No la digas: solo da pistas.';$('sec').className=r.bad?'bad':'';$('sec').hidden=false;navigator.vibrate?.(60)}}catch{}peeking=false}
+$('secOk').onclick=()=>{$('sec').hidden=true};
+$('b').addEventListener('pointerdown',e=>{e.preventDefault();press()});
+for(const x of['pointerup','pointercancel','pointerleave'])$('b').addEventListener(x,()=>$('b').classList.remove('down'));
+$('b').addEventListener('keydown',e=>{if(!e.repeat&&(e.key===' '||e.key==='Enter')){press();setTimeout(()=>$('b').classList.remove('down'),120)}});
+document.addEventListener('contextmenu',e=>{if(e.target.tagName!=='INPUT')e.preventDefault()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){connect();sync()}});
+connect();sync();setInterval(()=>{if(!s?.open)sync()},30000);draw()
+}</script></body></html>

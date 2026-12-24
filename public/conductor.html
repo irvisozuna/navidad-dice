@@ -1,0 +1,91 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conductor</title><link rel="stylesheet" href="/base.css">
+<style>
+body{background:var(--pine)}main{max-width:640px;margin:auto;padding:16px 16px 96px;display:grid;gap:14px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sc{background:var(--c);color:var(--ink);border-radius:12px;padding:10px 12px;font-weight:700}.sc .d{font-size:36px;display:block}.sc button{min-height:44px;padding:0 14px;background:#0002}
+.sc small{display:block;font-size:13px;font-weight:500;overflow-wrap:anywhere}
+#say{background:var(--cream);color:var(--ink);border-radius:12px;padding:14px;font-size:17px}#say b{display:block;font-size:20px}
+h2{font-size:26px}.ans{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;background:var(--pine2);color:var(--cream);min-height:54px;align-items:center;font-size:17px}
+.ans.on{background:#ffffff1f;opacity:.6;text-decoration:line-through}
+.x{background:#e5173f;color:#fff;font-size:20px;min-height:60px}.c{background:var(--c)}.sec{background:var(--pine2);color:var(--cream)}.sel{outline:3px solid var(--cream)}
+.list{display:grid;gap:8px}.list button{text-align:left;font-weight:500;background:var(--pine2);color:var(--cream)}.list .u{opacity:.45}.list small{display:block;font-size:14px;opacity:.85}
+input{width:100%;height:48px;border:0;border-radius:12px;padding:0 12px;background:var(--cream);color:var(--ink)}
+summary{min-height:44px;padding:10px 0;font-weight:700;cursor:pointer}.g{display:grid;gap:10px}
+nav{position:fixed;inset:auto 0 0;background:#072b27;padding:10px 16px calc(10px + env(safe-area-inset-bottom))}nav div{max-width:608px;margin:auto}
+.pl{display:flex;align-items:center;gap:12px;background:var(--pine2);border-radius:12px;padding:8px 10px}.pl span:not(.av){flex:1;overflow-wrap:anywhere}.pl small{opacity:.75}.pl button{min-height:44px;min-width:44px;padding:0;font-size:22px}.pl .av{--s:44px}.add{display:grid;grid-template-columns:1fr auto;gap:10px}.add button{background:var(--t1)}
+</style></head><body><main>
+<div class="row" id="sc"></div><div id="say" aria-live="polite"></div><div id="game" class="g"></div>
+<div id="lobw" class="g" hidden><div class="add"><input id="sinNom" maxlength="16" placeholder="Alguien sin celular: su nombre" aria-label="Nombre de alguien sin celular" autocomplete="off"><button id="addb">Agregar</button></div><button id="armarB" data-a="armar"></button></div>
+<details id="dd" hidden><summary>Elegir otra de este juego</summary><div class="list" id="ld"></div></details>
+<button class="sec" id="bm" data-a="menu">Cambiar de juego</button>
+<details><summary>Nombres y partida</summary><div class="g"><input id="n0" maxlength="22" aria-label="Nombre del equipo 1"><input id="n1" maxlength="22" aria-label="Nombre del equipo 2"><button id="save">Guardar nombres</button><div class="row"><button class="sec" data-a="lobby">Mostrar QR</button><button class="sec" data-a="final">Mostrar ganador</button></div><button class="sec" data-a="reset">Borrar puntos y empezar de cero</button><button class="sec" data-a="vaciar">Vaciar la sala (borra jugadores y fotos)</button></div></details>
+</main><nav><div class="row"><button class="sec" id="undo" data-a="undo">Deshacer</button><button id="next">Siguiente</button></div></nav>
+<script>{
+const $=i=>document.getElementById(i),k=new URLSearchParams(location.search).get('k'),esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let s=null,es,busy=false,named=false;
+const go=async b=>{if(busy)return;busy=true;try{await fetch('/api/act?k='+k,{method:'POST',body:JSON.stringify(b)})}catch{$('say').textContent='Sin conexión, intenta otra vez.'}setTimeout(()=>busy=false,180)};
+const btn=(a,t,c='',o='')=>`<button class="${c}" data-a="${a}" ${o}>${t}</button>`;
+const av=(x,c='')=>x.foto?`<img class="av ${c}" src="/foto/${x.pub}.jpg?v=${x.foto}" alt="">`:`<span class="av ${c}">${esc((x.name.trim()[0]||'?').toUpperCase())}</span>`;
+function draw(){const n=s.names.map(esc),t=s.turn,p=s.phase;
+ $('sc').innerHTML=[0,1].map(i=>`<div class="sc t${i}">${n[i]}<span class="d">${s.score[i]}</span><small>${s.on[i].length?s.on[i].map(esc).join(', '):'Sin celular conectado'}</small>${btn('adjust','−10','',`data-team=${i} data-d=-10 aria-label="Quitar 10 a ${n[i]}"`)} ${btn('adjust','+10','',`data-team=${i} data-d=10 aria-label="Dar 10 a ${n[i]}"`)}</div>`).join('');
+ const who=s.buzz?`${esc(s.buzz.name)} (${n[s.buzz.team]}) presionó primero.`:'';let h='',m='';
+ const sala=s.sala,people=x=>x.map(y=>`<div class="pl">${av(y,y.team===null?'':'t'+y.team)}<span><b>${esc(y.name)}</b>${y.team===null?'':' · '+n[y.team]}${y.sin?' <small>(sin celular)</small>':y.on?'':' <small>(sin conexión)</small>'}</span>${p==='lobby'?`<button class="sec" data-a="quitar" data-pub="${y.pub}" aria-label="Sacar a ${esc(y.name)} de la sala">×</button>`:''}</div>`).join('');
+ if(p==='lobby'){m=`<b>Sala: ${sala.length} ${sala.length===1?'persona':'personas'}</b>${sala.length<2?'Que escaneen el QR de la tele y pongan su nombre y su foto.':'Cuando estén todos, arma los equipos con la ruleta. Saca con × a quien no esté.'}`;
+  h=`<div class="list">${people(sala)}</div>`}
+ $('lobw').hidden=p!=='lobby';$('armarB').textContent=s.armado?'Volver a sortear equipos':'¡Estamos completos! Armar equipos';$('armarB').disabled=sala.length<2;
+ if(p==='ruleta'){m=s.ruleta.done?'<b>¡Equipos listos!</b>Abre los juegos cuando quieras.':'<b>Girando la ruleta…</b>Miren la tele.';
+  h=s.ruleta.done?[0,1].map(t=>`<h2>${n[t]}</h2><div class="list">${people(sala.filter(y=>y.team===t))}</div>`).join('')+btn('armar','Volver a sortear','sec'):''}
+ if(p==='final')m='<b>Fin del juego</b>';
+ if(p==='faceoff')m=s.open?'<b>Botones abiertos. Lee la pregunta.</b>Esperando a que alguien presione.':`<b>Duelo: contesta ${t===null?'':n[t]}</b>${who} Si no dice la respuesta más alta, el otro equipo puede superarla. Luego elige quién juega.`;
+ if(p==='play')m=`<b>Juega ${n[s.control]}</b>Toca la respuesta que atinen o marca error. Strikes: ${s.strikes} de 3.`;
+ if(p==='steal')m=`<b>${n[1-s.control]} puede robar</b>Una sola oportunidad por ${s.bank*s.mult} puntos.`;
+ if(p==='end')m=`<b>${n[s.winner]} gana ${s.bank*s.mult} puntos</b>Destapa las respuestas que faltan.`;
+ if(['faceoff','play','steal','end'].includes(p)){h=`<h2>${esc(s.q)}</h2><div class="list">`+s.answers.map(([x,v],i)=>`<button class="ans ${s.revealed.includes(i)?'on':''}" data-a="reveal" data-i="${i}" ${s.revealed.includes(i)?'disabled':''}><span>${esc(x)}</span><b>${v}</b></button>`).join('')+'</div>';
+  if(p!=='end')h+=btn('strike','Error','x',s.open?'disabled':'');
+  if(p==='faceoff')h+='<div class="row">'+[0,1].map(i=>btn('control','Juega '+n[i],'c t'+i,`data-team=${i} ${s.open?'disabled':''}`)).join('')+'</div>'+btn('reopen','Reabrir botones','sec');
+  if(p!=='end')h+='<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">'+[1,2,3].map(x=>btn('mult','Vale ×'+x,'sec '+(s.mult===x?'sel':''),`data-m=${x}`)).join('')+'</div>'}
+ const G=s.info,row=x=>'<div class="row">'+x+'</div>',pt=()=>row([0,1].map(i=>btn('point','Ganó '+n[i],'c t'+i,`data-team=${i}`)).join('')),won=s.winner===null?'':`<b>${G?.pts} puntos para ${n[s.winner]}</b>`;
+ if(p==='menu'){m='<b>¿Qué jugamos?</b>Lo que elijas aparece en la tele.';h='<div class="list">'+s.menu.map(g=>`<button data-g="${g.id}"><b>${esc(g.nombre)}</b><small>${esc(g.como)}</small></button>`).join('')+'</div>'}
+ if(p==='quiz'){m=s.showAns?(s.winner===null?'<b>Nadie se lleva los puntos</b>':won):s.open?`<b>Botones abiertos.</b>${s.locked!==null?'Solo puede '+n[1-s.locked]+'.':esc(G.como)}`:s.buzz?`<b>Contesta ${n[s.buzz.team]}</b>${who}`:'<b>Botones cerrados</b>';
+  h=`<h2>${esc(s.rq)}</h2><div class="ans"><span style="padding:12px 16px">Respuesta: <b>${esc(s.ra)}</b></span></div>`;
+  if(!s.showAns)h+=row(btn('quizOk','Correcto','',s.buzz?'':'disabled')+btn('quizBad','Error','x',s.buzz?'':'disabled'))+row(btn('reopen',s.game==='villancico'?'Tocar otra vez':'Reabrir botones','sec')+btn('quizShow','Mostrar respuesta','sec'))}
+ if(p==='reloj'){m=won||(s.running?'<b>Reloj corriendo</b>':`<b>${esc(G.nombre)}</b>${esc(G.como)}`);h=`<h2>${esc(s.c[0])}</h2><p style="margin:0">${esc(s.c[1])}</p>`+(s.running?btn('stop','Detener','x'):btn('start','Iniciar '+G.secs+' segundos')+(s.winner===null?pt():''))}
+ if(p==='mimica'){const V=esc(G.verbo||'Actúa');m=s.running?`<b>${V} ${n[s.team]}</b>Aciertos: ${s.hits}. Enséñale tu pantalla solo a quien le toca.`:s.team===null?`<b>${esc(G.nombre)}</b>${esc(G.como)} Cada acierto vale ${G.pts}.`:`<b>${n[s.team]} atinó ${s.hits}</b>Ahora la otra familia.`;
+  h=s.running?`<h2 style="font-size:38px;padding:18px 0;text-align:center">${esc(s.c[0])}</h2>`+row(btn('hit','¡Le atinaron!')+btn('pass','Pasar','sec'))+btn('stop','Detener','x'):row([0,1].map(i=>btn('start',V+' '+n[i],'c t'+i,`data-team=${i}`)).join(''))}
+ if(p==='reflejos'){m=s.early?`<b>${esc(s.early.name)} se adelantó</b>10 puntos para ${n[s.winner]}.`:s.buzz?`<b>10 puntos para ${n[s.buzz.team]}</b>${who}`:s.running?`<b>${esc(s.cmd)}</b>La tele da las órdenes sola.`:`<b>¡Botón!</b>${esc(G.como)}`;h=s.running?btn('stop','Detener','x'):btn('start',s.winner===null?'Iniciar':'Otra ronda')}
+ if(p==='congelados'){m=won||(s.running?`<b>${s.dance?'Bailando':'¡Congelados! Saca al que se mueva.'}</b>La tele corta la música sola.`:`<b>Baile congelado</b>${esc(G.como)}`);h=s.running?btn('stop','Ya hay ganador','x'):btn('start','Poner música')+(s.winner===null?pt():'')}
+ if(p==='cartas'){m=`<b>${esc(G.nombre)}</b>${esc(G.como)}`;h=(G.antes?`<p style="margin:0">${esc(G.antes)}</p>`:'')+`<h2 style="font-size:32px">${esc(s.c[0])}</h2>`}
+ if(p==='impostor'){const I=s.imp,all=I.seen>=I.n;
+  m=s.showAns?(won||'<b>¿Lo atraparon?</b>Si el impostor se salvó, gana su familia; si lo atraparon, la otra.'):all?'<b>Ya todos vieron su palabra</b>Por turnos, cada quien dice una pista de una sola palabra. Luego, a la cuenta de tres, señalen al impostor.':`<b>Repartiendo: ${I.seen} de ${I.n}</b>Que se pasen el celular de equipo: cada quien toca «Ver mi palabra», la memoriza y lo pasa.`;
+  h=`<h2>${esc(s.c[1])}</h2><p style="margin:0">Palabra secreta: no la digas en voz alta. Categoría: ${esc(s.c[0])}. ${I.k>1?'Hay '+I.k+' impostores.':'Hay 1 impostor.'}</p>`;
+  if(!s.showAns)h+=`<div style="display:grid;grid-template-columns:1fr 2fr 1fr;gap:10px;align-items:center;text-align:center">${btn('impN','−1','sec',`data-d=-1 aria-label="Un jugador menos" ${I.seen?'disabled':''}`)}<b>${I.n} jugadores</b>${btn('impN','+1','sec','data-d=1 aria-label="Un jugador más"')}</div>`+btn('impShow','Revelar la palabra',all?'':'sec');
+  else if(s.winner===null)h+=pt();
+  h+=btn('impRedo','Repartir otra vez la misma palabra','sec')}
+ $('say').innerHTML=m;$('game').innerHTML=h;
+ const D=dice(),list=D?s.dice:s.deck,seen=D?s.used:s.seen[s.game]||[];$('dd').hidden=!list||['mimica','menu','lobby','final','ruleta'].includes(p);
+ $('ld').innerHTML=list?list.map((q,i)=>`<button class="${seen.includes(i)?'u':''}" data-a="${D?'question':'play'}" data-i="${i}">${esc(q)}</button>`).join(''):'';$('bm').hidden=['menu','lobby','ruleta'].includes(p);
+ if(!named){named=true;$('n0').value=s.names[0];$('n1').value=s.names[1]}
+ $('undo').disabled=!s.canUndo;const nx=next();$('next').textContent=nx[0];$('next').disabled=!nx[1]}
+const dice=()=>['faceoff','play','steal','end'].includes(s.phase),dq=()=>{const f=s.dice.map((_,j)=>j).filter(j=>!s.used.includes(j));return f.length?{type:'question',i:f[Math.floor(Math.random()*f.length)]}:null};
+function next(){const p=s.phase,again={type:'play',game:s.game};
+ if(p==='lobby')return s.sala.length>=2&&s.sala.some(x=>x.team===null)?['Armar equipos',{type:'armar'}]:['Abrir juegos',{type:'menu'}];
+ if(p==='ruleta')return['Abrir juegos',s.ruleta.done?{type:'menu'}:null];
+ if(p==='final')return['Abrir juegos',{type:'menu'}];
+ if(p==='menu')return['Ver ganador',{type:'final'}];
+ if(dice())return['Siguiente pregunta',p==='end'?dq()||{type:'menu'}:null];
+ if(p==='quiz')return['Siguiente',s.showAns?again:null];
+ if(p==='reloj'||p==='cartas')return['Siguiente',s.running?null:again];
+ if(p==='impostor')return['Otra palabra',s.showAns?again:null];
+ return['Ver ganador',s.running?null:{type:'final'}]}
+$('next').onclick=()=>{const x=s&&next()[1];if(x)go(x)};
+// Fuera de #game para que lo que escribes no se borre cuando llega alguien a la sala
+$('addb').onclick=()=>{const v=$('sinNom').value.trim();if(!v){$('sinNom').focus();return}go({type:'agregar',name:v});$('sinNom').value=''};
+$('sinNom').onkeydown=e=>{if(e.key==='Enter')$('addb').click()};
+$('save').onclick=()=>go({type:'names',names:[$('n0').value,$('n1').value]});
+let arm=0,armA='';
+document.addEventListener('click',e=>{const t=e.target.closest('[data-g]');if(t){go(t.dataset.g==='dice'?dq()||{type:'question',i:0}:{type:'play',game:t.dataset.g});scrollTo(0,0);return}const b=e.target.closest('[data-a]');if(!b)return;const d=b.dataset;
+ if(['reset','vaciar'].includes(d.a)&&(armA!==d.a||Date.now()-arm>4000)){arm=Date.now();armA=d.a;const t0=b.textContent;b.textContent='Toca otra vez para confirmar';setTimeout(()=>b.textContent=t0,4000);return}
+ const o={type:d.a};for(const x of['i','team','d','m'])if(d[x]!==undefined)o[x]=+d[x];if(d.pub)o.pub=d.pub;if(d.a==='play')o.game=s.game;go(o);if(['question','play','menu'].includes(d.a)){$('dd').open=false;scrollTo(0,0)}});
+function on(){es?.close();es=new EventSource('/api/events?role=host&k='+k);es.onmessage=e=>{s=JSON.parse(e.data);draw()};es.onerror=()=>{$('say').textContent='Reconectando…';if(es.readyState===2)setTimeout(on,1500)}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)on()});on()
+}</script></body></html>
