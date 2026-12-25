@@ -1,0 +1,3 @@
+# Windows necesita los .bat con saltos de línea CRLF; el lanzador de Mac, con LF
+*.bat text eol=crlf
+*.command text eol=lf

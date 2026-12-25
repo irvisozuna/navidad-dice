@@ -2,7 +2,9 @@
 
 Requiere Node 18+ (sin `npm install`). Laptop y celulares en el mismo WiFi. Funciona sin internet: todo (letras, sonidos, QR) está en el proyecto.
 
-    node server.js
+    node server.js --abrir
+
+O con doble clic: `iniciar.command` en Mac, `iniciar.bat` en Windows. La tele se abre sola en el navegador.
 
 En Mac: si pregunta si Node puede aceptar conexiones entrantes, responde Permitir.
 

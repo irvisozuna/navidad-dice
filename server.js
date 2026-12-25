@@ -266,6 +266,13 @@ function push() {
 setInterval(() => { for (const c of clients) c.res.write(': ok\n\n'); }, 15000).unref();
 
 // ---------- HTTP ----------
+// Con --abrir (lo usan los lanzadores iniciar.command e iniciar.bat) la tele se abre sola en el navegador
+const abrir = url => {
+  const [cmd, args, opts] = process.platform === 'darwin' ? ['open', [url], {}]
+    : process.platform === 'win32' ? ['cmd', ['/c', 'start', '""', url], { windowsVerbatimArguments: true }]
+    : ['xdg-open', [url], {}];
+  try { require('child_process').spawn(cmd, args, { stdio: 'ignore', detached: true, ...opts }).on('error', () => {}).unref(); } catch {}
+};
 const ips = Object.entries(os.networkInterfaces())
   .filter(([n]) => !/docker|veth|br-|vethernet|virtual|vmware|vbox|utun|tun|tailscale|wsl/i.test(n))
   .flatMap(([, a]) => a).filter(a => a.family === 'IPv4' && !a.internal).map(a => a.address)
@@ -338,7 +345,13 @@ http.createServer((req, res) => {
   }
   json({}, 404);
 }).listen(PORT, '0.0.0.0', () => {
-  console.log(`\n  Pantalla (tele o laptop):  http://localhost:${PORT}/tv?k=${key}`);
+  const tv = `http://localhost:${PORT}/tv?k=${key}`;
+  console.log(`\n  Pantalla (tele o laptop):  ${tv}`);
   console.log(`  Red detectada:             ${ips.join(', ') || 'ninguna, conéctate al WiFi'}`);
-  console.log('  Los QR para conductor y jugadores salen en la pantalla.\n');
-}).on('error', e => { console.error(e.code === 'EADDRINUSE' ? `El puerto ${PORT} está ocupado. Prueba: PORT=3001 node server.js` : e); process.exit(1); });
+  console.log('  Los QR para conductor y jugadores salen en la pantalla.');
+  console.log('  Para apagar el juego: Ctrl+C o cierra esta ventana.\n');
+  if (process.argv.includes('--abrir')) abrir(tv);
+}).on('error', e => {
+  console.error(e.code === 'EADDRINUSE' ? `\n  El puerto ${PORT} está ocupado. ¿Ya está abierto el juego en otra ventana? Ciérrala, o usa otro puerto: PORT=3001 node server.js\n` : e);
+  process.exit(1);
+});

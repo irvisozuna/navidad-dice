@@ -12,7 +12,7 @@ Además de lo navideño, trae preguntas de Sonora y de México: costumbres, comi
 - **Sala con fotos y ruleta:** cada quien escanea un QR, pone su nombre y su foto, y cuando ya están todos, una ruleta arma los equipos al azar. Nadie escoge equipo.
 - **Un botón justo:** cada celular sincroniza su reloj con la laptop, así que gana quien presionó primero aunque su WiFi sea más lento.
 - **Sin internet:** las letras, los sonidos y el generador de QR vienen en el proyecto. Basta con un router.
-- **Sin dependencias:** un solo `server.js` que usa solo los módulos que ya trae Node. No hay `npm install`.
+- **Sin dependencias:** un solo `server.js` que usa solo los módulos que ya trae Node. No hay `npm install`, y hay lanzadores para abrirlo con doble clic en Mac y Windows.
 - **La partida no se pierde:** los puntos, los nombres y los jugadores se guardan con cada cambio. Si se reinicia la laptop, el juego sigue donde iba.
 - **Gente sin celular:** el conductor la agrega a mano y también entra a la ruleta.
 
@@ -25,18 +25,54 @@ Además de lo navideño, trae preguntas de Sonora y de México: costumbres, comi
 
 ## Cómo arrancarlo
 
+Solo hace falta instalar **Node.js** una vez. Descarga la versión LTS de [nodejs.org](https://nodejs.org) y dale siguiente a todo. Después, elige la forma que te acomode.
+
+### Opción 1: con doble clic (la más fácil)
+
+1. En esta página de GitHub, toca el botón verde **Code → Download ZIP** y descomprime el archivo.
+2. Abre la carpeta y da doble clic en el lanzador de tu sistema:
+   - **Mac:** `iniciar.command`. La primera vez, Mac puede avisar que es de un desarrollador no identificado. Dale clic derecho → **Abrir** → **Abrir**.
+   - **Windows:** `iniciar.bat`. Si sale el aviso azul de SmartScreen, toca **Más información** → **Ejecutar de todas formas**. Si el firewall pregunta, permite el acceso en **redes privadas**.
+   - **Linux:** en una terminal, `sh iniciar.command`.
+3. Se abre una ventana negra (la terminal) y la tele se abre sola en el navegador. Deja esa ventana abierta mientras juegan; para apagar el juego, ciérrala.
+
+Si a la computadora le falta Node.js o lo tiene muy viejo, el lanzador avisa y abre la página de descarga.
+
+### Opción 2: un solo comando en la terminal
+
+Descarga el juego y lo arranca. **Mac o Linux:**
+
+```bash
+curl -L https://github.com/irvisozuna/navidad-dice/archive/refs/heads/main.tar.gz | tar xz && cd navidad-dice-main && node server.js --abrir
+```
+
+**Windows** (en PowerShell):
+
+```powershell
+curl.exe -L -o navidad-dice.zip https://github.com/irvisozuna/navidad-dice/archive/refs/heads/main.zip; tar -xf navidad-dice.zip; cd navidad-dice-main; node server.js --abrir
+```
+
+Las siguientes veces ya no hay que descargar nada: entra a la carpeta con `cd navidad-dice-main` y corre `node server.js --abrir`. Si vuelves a correr el comando de descarga, se actualiza el juego y la partida guardada se conserva.
+
+### Opción 3: con git
+
 ```bash
 git clone https://github.com/irvisozuna/navidad-dice.git
 cd navidad-dice
-node server.js
+node server.js --abrir
 ```
 
-La terminal muestra algo así:
+Para recibir actualizaciones después: `git pull`.
+
+### Qué vas a ver
+
+La tele se abre sola gracias a `--abrir`. Sin esa opción, abre a mano el enlace que muestra la terminal:
 
 ```
   Pantalla (tele o laptop):  http://localhost:3000/tv?k=1a2b3c4d
   Red detectada:             192.168.1.70
   Los QR para conductor y jugadores salen en la pantalla.
+  Para apagar el juego: Ctrl+C o cierra esta ventana.
 ```
 
 - En Mac, si pregunta si Node puede aceptar conexiones entrantes, responde **Permitir**.
@@ -113,6 +149,8 @@ exports.sonora = [
 
 ```
 navidad-dice/
+├── iniciar.command    lanzador con doble clic para Mac (y Linux con sh)
+├── iniciar.bat        lanzador con doble clic para Windows
 ├── server.js          servidor HTTP, estado del juego y reglas
 ├── juegos.js          el menú de juegos, sus reglas y sus cartas
 ├── preguntas.js       preguntas de «La familia dice» y de las trivias
