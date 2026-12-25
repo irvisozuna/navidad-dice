@@ -6,3 +6,6 @@ fotos/
 .DS_Store
 Thumbs.db
 node_modules/
+
+# El ejecutable armado (pesa más de 100 MB: no va en el repo)
+dist/

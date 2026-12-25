@@ -12,7 +12,7 @@ Además de lo navideño, trae preguntas de Sonora y de México: costumbres, comi
 - **Sala con fotos y ruleta:** cada quien escanea un QR, pone su nombre y su foto, y cuando ya están todos, una ruleta arma los equipos al azar. Nadie escoge equipo.
 - **Un botón justo:** cada celular sincroniza su reloj con la laptop, así que gana quien presionó primero aunque su WiFi sea más lento.
 - **Sin internet:** las letras, los sonidos y el generador de QR vienen en el proyecto. Basta con un router.
-- **Sin dependencias:** un solo `server.js` que usa solo los módulos que ya trae Node. No hay `npm install`, y hay lanzadores para abrirlo con doble clic en Mac y Windows.
+- **Sin dependencias:** un solo `server.js` que usa solo los módulos que ya trae Node. No hay `npm install`, hay lanzadores para abrirlo con doble clic en Mac y Windows, y se puede armar un ejecutable que no necesita Node.
 - **La partida no se pierde:** los puntos, los nombres y los jugadores se guardan con cada cambio. Si se reinicia la laptop, el juego sigue donde iba.
 - **Gente sin celular:** el conductor la agrega a mano y también entra a la ruleta.
 
@@ -31,7 +31,7 @@ Solo hace falta instalar **Node.js** una vez. Descarga la versión LTS de [nodej
 
 1. En esta página de GitHub, toca el botón verde **Code → Download ZIP** y descomprime el archivo.
 2. Abre la carpeta y da doble clic en el lanzador de tu sistema:
-   - **Mac:** `iniciar.command`. La primera vez, Mac puede avisar que es de un desarrollador no identificado. Dale clic derecho → **Abrir** → **Abrir**.
+   - **Mac:** `iniciar.command`. Si la Mac lo bloquea por ser de un desarrollador no identificado, ve a **Ajustes del Sistema → Privacidad y seguridad** y toca **Abrir de todos modos** (en versiones viejas de macOS: clic derecho → **Abrir**).
    - **Windows:** `iniciar.bat`. Si sale el aviso azul de SmartScreen, toca **Más información** → **Ejecutar de todas formas**. Si el firewall pregunta, permite el acceso en **redes privadas**.
    - **Linux:** en una terminal, `sh iniciar.command`.
 3. Se abre una ventana negra (la terminal) y la tele se abre sola en el navegador. Deja esa ventana abierta mientras juegan; para apagar el juego, ciérrala.
@@ -63,6 +63,20 @@ node server.js --abrir
 ```
 
 Para recibir actualizaciones después: `git pull`.
+
+### Opción 4: un ejecutable que no necesita Node
+
+Si quieres llevarlo a una computadora donde no se va a instalar nada, puedes armar un solo archivo que ya trae Node adentro. Se arma una vez, en una compu que sí tenga Node 20 o más nuevo (la primera vez necesita internet):
+
+```bash
+node herramientas/ejecutable.js
+```
+
+Queda en `dist/La familia dice` (en Windows, `dist/La familia dice.exe`). Pesa unos 115 MB porque lleva Node adentro. Cópialo a donde quieras, por ejemplo a una USB, y dale doble clic: se abre la terminal y la tele se abre sola en el navegador. La partida y las fotos se guardan en la misma carpeta donde esté el ejecutable.
+
+- Se arma para el sistema donde lo corres: el que se arma en una Mac con chip Apple solo funciona en Macs con chip Apple. Para Windows, ármalo en una Windows.
+- No está firmado por Apple ni por Microsoft. En otra Mac, la primera vez ve a **Ajustes del Sistema → Privacidad y seguridad → Abrir de todos modos**. En Windows: **Más información → Ejecutar de todas formas**.
+- Si el puerto 3000 está ocupado, usa el siguiente libre. Si el juego ya estaba abierto, solo abre la tele.
 
 ### Qué vas a ver
 
@@ -151,6 +165,8 @@ exports.sonora = [
 navidad-dice/
 ├── iniciar.command    lanzador con doble clic para Mac (y Linux con sh)
 ├── iniciar.bat        lanzador con doble clic para Windows
+├── herramientas/
+│   └── ejecutable.js    arma el ejecutable que no necesita Node
 ├── server.js          servidor HTTP, estado del juego y reglas
 ├── juegos.js          el menú de juegos, sus reglas y sus cartas
 ├── preguntas.js       preguntas de «La familia dice» y de las trivias

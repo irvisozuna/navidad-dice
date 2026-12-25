@@ -4,8 +4,12 @@ const crypto = require('crypto');
 const { dice } = require('./preguntas.js');
 const { juegos, musica } = require('./juegos.js');
 
-const PORT = Number(process.env.PORT) || 3000;
-const SAVE = path.join(__dirname, 'partida.json');
+// Empaquetado como ejecutable (node herramientas/ejecutable.js): las páginas van dentro del archivo
+// y la partida y las fotos se guardan junto al ejecutable
+const sea = (() => { try { const m = require('node:sea'); return m.isSea() ? m : null; } catch { return null; } })();
+const DATA = sea ? path.dirname(process.execPath) : __dirname;
+let PORT = Number(process.env.PORT) || 3000;
+const SAVE = path.join(DATA, 'partida.json');
 const WINDOW_MS = 150;     // espera para comparar pulsaciones casi simultáneas
 const MAX_LAG_MS = 250;    // máximo que se le reconoce a un celular con red lenta
 
@@ -22,7 +26,7 @@ try { const d = JSON.parse(fs.readFileSync(SAVE, 'utf8')); key = d.key; s = calm
 
 const history = [], players = new Map(), clients = new Set();
 // Los celulares unidos (con su foto) se guardan para que un reinicio del servidor no los olvide
-const FOTOS = path.join(__dirname, 'fotos'), fotoPath = pub => path.join(FOTOS, pub + '.jpg');
+const FOTOS = path.join(DATA, 'fotos'), fotoPath = pub => path.join(FOTOS, pub + '.jpg');
 const newPub = () => crypto.randomBytes(4).toString('hex');   // id público: el id del celular nunca se comparte
 try {
   for (const [id, p] of JSON.parse(fs.readFileSync(SAVE, 'utf8')).players || []) if (p && /^[a-z0-9]{1,40}$/.test(id)) players.set(id, {
@@ -280,7 +284,7 @@ const ips = Object.entries(os.networkInterfaces())
 const files = { '/': 'boton.html', '/tv': 'tv.html', '/conductor': 'conductor.html', '/qrcode.js': 'qrcode.js', '/base.css': 'base.css', '/lilita.woff2': 'lilita.woff2', '/rubik-latin.woff2': 'rubik-latin.woff2', '/rubik-latin-ext.woff2': 'rubik-latin-ext.woff2' };
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
 
-http.createServer((req, res) => {
+const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x'), isHost = u.searchParams.get('k') === key;
   const json = (o, c = 200) => { res.writeHead(c, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(o)); };
 
@@ -293,6 +297,7 @@ http.createServer((req, res) => {
     const f = files[u.pathname];
     if (['/tv', '/conductor'].includes(u.pathname) && !isHost) { res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('Abre el enlace completo que aparece en la terminal.'); }
     res.writeHead(200, { 'content-type': mime[path.extname(f)] + '; charset=utf-8', 'cache-control': 'no-store' });
+    if (sea) return res.end(Buffer.from(sea.getAsset(f)));
     return fs.createReadStream(path.join(__dirname, 'public', f)).pipe(res);
   }
   if (u.pathname === '/api/time') return json(Date.now());
@@ -344,14 +349,41 @@ http.createServer((req, res) => {
     });
   }
   json({}, 404);
-}).listen(PORT, '0.0.0.0', () => {
-  const tv = `http://localhost:${PORT}/tv?k=${key}`;
-  console.log(`\n  Pantalla (tele o laptop):  ${tv}`);
+});
+// El ejecutable abre la tele solo; con node, al pasar --abrir
+const abreTele = process.argv.includes('--abrir') || (sea && !process.argv.includes('--no-abrir'));
+const tvUrl = () => `http://localhost:${PORT}/tv?k=${key}`;
+server.on('listening', () => {
+  push();   // guarda la clave desde el arranque: así una segunda ventana reconoce que el juego ya está corriendo
+  console.log(`\n  Pantalla (tele o laptop):  ${tvUrl()}`);
   console.log(`  Red detectada:             ${ips.join(', ') || 'ninguna, conéctate al WiFi'}`);
   console.log('  Los QR para conductor y jugadores salen en la pantalla.');
   console.log('  Para apagar el juego: Ctrl+C o cierra esta ventana.\n');
-  if (process.argv.includes('--abrir')) abrir(tv);
-}).on('error', e => {
-  console.error(e.code === 'EADDRINUSE' ? `\n  El puerto ${PORT} está ocupado. ¿Ya está abierto el juego en otra ventana? Ciérrala, o usa otro puerto: PORT=3001 node server.js\n` : e);
-  process.exit(1);
+  if (abreTele) abrir(tvUrl());
 });
+// Puerto ocupado: si es este mismo juego (misma clave), solo se abre la tele; si es otro programa, se prueba el siguiente puerto
+const fijo = !!process.env.PORT;
+let intentos = 0;
+server.on('error', e => {
+  if (e.code !== 'EADDRINUSE') { console.error(e); process.exit(1); }
+  let listo = false;
+  const otro = () => {
+    if (listo) return; listo = true;
+    if (fijo || ++intentos > 10) {
+      console.error(`\n  El puerto ${PORT} está ocupado. Cierra el programa que lo usa, o elige otro: PORT=3001 node server.js\n`);
+      process.exit(1);
+    }
+    console.log(`  El puerto ${PORT} está ocupado; uso el ${PORT + 1}.`);
+    PORT++; server.close(); server.listen(PORT, '0.0.0.0');
+  };
+  http.get(`http://127.0.0.1:${PORT}/api/info?k=${key}`, r => {
+    r.resume();
+    if (listo) return;
+    if (r.statusCode !== 200) return otro();
+    listo = true;
+    console.log(`\n  El juego ya está abierto en otra ventana: ${tvUrl()}\n`);
+    if (abreTele) abrir(tvUrl());
+    setTimeout(() => process.exit(0), 500);
+  }).on('error', otro).setTimeout(2000, otro);
+});
+server.listen(PORT, '0.0.0.0');
