@@ -4,6 +4,8 @@ Juego de concurso para la cena de Nochebuena. La tele es el tablero, cada celula
 
 Además de lo navideño, trae preguntas de Sonora y de México: costumbres, comida, lugares y datos del Censo 2020 del INEGI.
 
+**¿Tienes Mac con chip Apple?** [Descarga el juego listo para abrir](https://github.com/irvisozuna/navidad-dice/releases/latest) (37 MB, no hay que instalar nada). Para otras computadoras, ve a [Cómo arrancarlo](#cómo-arrancarlo).
+
 ![Menú de juegos en la tele](docs/capturas/menu.jpg)
 
 ## Qué trae
@@ -66,7 +68,7 @@ Para recibir actualizaciones después: `git pull`.
 
 ### Opción 4: un ejecutable que no necesita Node
 
-Si quieres llevarlo a una computadora donde no se va a instalar nada, puedes armar un solo archivo que ya trae Node adentro. Se arma una vez, en una compu que sí tenga Node 20 o más nuevo (la primera vez necesita internet):
+Si quieres llevarlo a una computadora donde no se va a instalar nada, puedes usar un solo archivo que ya trae Node adentro. Para Mac con chip Apple ya está armado en [Releases](https://github.com/irvisozuna/navidad-dice/releases/latest). Para otro sistema, ármalo tú. Se arma una vez, en una compu que sí tenga Node 20 o más nuevo (la primera vez necesita internet):
 
 ```bash
 node herramientas/ejecutable.js
